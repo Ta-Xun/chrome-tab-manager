@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Tab Manager",
+  "version": "1.0",
+  "description": "管理和控制所有已打开的标签页，可以删除和切换标签页",
+  "permissions": [
+    "tabs"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "打开标签页管理器"
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}
