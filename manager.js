@@ -1,167 +1,164 @@
-// manager.js - 标签页管理器的主要逻辑
-
 const tabsList = document.getElementById('tabsList');
 const tabCount = document.getElementById('tabCount');
 const refreshBtn = document.getElementById('refreshBtn');
 const closeOthersBtn = document.getElementById('closeOthersBtn');
+const status = document.getElementById('status');
 
-let currentTabId = null;
+let managerTabId;
+let managerWindowId;
+let closingOthers = false;
+let refreshTimer;
+let latestQuery = 0;
 
-// 初始化 - 加载当前标签页ID
-chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-  if (tabs.length > 0) {
-    currentTabId = tabs[0].id;
+function report(message = '') {
+  status.textContent = message;
+  status.hidden = !message;
+}
+
+function renderTab(tab) {
+  const isCurrentTab = tab.active && tab.windowId === managerWindowId;
+  const item = document.createElement('div');
+  item.className = isCurrentTab ? 'tab-item current-tab' : 'tab-item';
+
+  const favicon = document.createElement('div');
+  favicon.className = 'tab-favicon';
+  favicon.textContent = '📄';
+  if (/^https?:\/\//i.test(tab.favIconUrl ?? '')) {
+    const image = document.createElement('img');
+    image.alt = '';
+    image.addEventListener('error', () => {
+      favicon.textContent = '📄';
+    }, { once: true });
+    image.src = tab.favIconUrl;
+    favicon.replaceChildren(image);
   }
-  loadTabs();
-});
 
-// 刷新按钮
-refreshBtn.addEventListener('click', loadTabs);
+  const info = document.createElement('div');
+  info.className = 'tab-info';
+  const title = document.createElement('div');
+  title.className = 'tab-title';
+  title.textContent = tab.title || '未命名标签页';
+  title.title = title.textContent;
+  const url = document.createElement('div');
+  url.className = 'tab-url';
+  url.title = tab.url ?? '';
+  url.textContent = getHostname(url.title);
+  info.append(title, url);
 
-// 关闭其他标签页
-closeOthersBtn.addEventListener('click', () => {
-  if (confirm('确定要关闭其他所有标签页吗？')) {
-    chrome.tabs.query({}, (tabs) => {
-      tabs.forEach(tab => {
-        if (tab.id !== currentTabId) {
-          chrome.tabs.remove(tab.id);
-        }
-      });
-      setTimeout(loadTabs, 500);
-    });
-  }
-});
+  const actions = document.createElement('div');
+  actions.className = 'tab-actions';
+  const focus = document.createElement('button');
+  focus.className = 'btn btn-focus';
+  focus.textContent = '✓ 切换';
+  const close = document.createElement('button');
+  close.className = 'btn btn-close';
+  close.textContent = '✕ 关闭';
+  actions.append(focus, close);
+  item.append(favicon, info, actions);
 
-// 加载并显示所有标签页
-function loadTabs() {
-  chrome.tabs.query({}, (tabs) => {
-    tabCount.textContent = tabs.length;
-    
-    if (tabs.length === 0) {
-      tabsList.innerHTML = `
-        <div class="empty-state">
-          <div class="empty-state-icon">📭</div>
-          <div class="empty-state-text">当前没有打开的标签页</div>
-        </div>
-      `;
-      closeOthersBtn.disabled = true;
-      return;
+  const focusTab = async () => {
+    try {
+      const updated = await chrome.tabs.update(tab.id, { active: true });
+      await chrome.windows.update(updated.windowId, { focused: true });
+      report();
+    } catch {
+      report('无法切换到这个标签页，它可能已关闭。');
     }
-    
-    closeOthersBtn.disabled = tabs.length <= 1;
-    
-    // 按窗口和索引组织标签页
-    const tabsByWindow = {};
-    tabs.forEach(tab => {
-      if (!tabsByWindow[tab.windowId]) {
-        tabsByWindow[tab.windowId] = [];
-      }
-      tabsByWindow[tab.windowId].push(tab);
-    });
-    
-    // 按窗口ID排序，然后按索引排序
-    Object.keys(tabsByWindow).forEach(windowId => {
-      tabsByWindow[windowId].sort((a, b) => a.index - b.index);
-    });
-    
-    // 渲染标签页列表
-    let html = '';
-    Object.keys(tabsByWindow).forEach(windowId => {
-      tabsByWindow[windowId].forEach(tab => {
-        const isCurrentTab = tab.id === currentTabId;
-        const favicon = tab.favIconUrl 
-          ? `<img src="${tab.favIconUrl}" alt="favicon" onerror="this.style.display='none'">`
-          : '📄';
-        
-        html += `
-          <div class="tab-item ${isCurrentTab ? 'current-tab' : ''}" data-tab-id="${tab.id}">
-            <div class="tab-favicon">
-              ${typeof favicon === 'string' ? favicon : ''}
-              ${typeof favicon !== 'string' ? `<img src="${favicon}" alt="favicon" onerror="this.style.display='none'">` : ''}
-            </div>
-            <div class="tab-info">
-              <div class="tab-title" title="${tab.title}">${escapeHtml(tab.title || '未命名标签页')}</div>
-              <div class="tab-url" title="${tab.url}">${escapeHtml(getHostname(tab.url))}</div>
-            </div>
-            <div class="tab-actions">
-              <button class="btn btn-focus" data-action="focus" data-tab-id="${tab.id}">
-                ✓ 切换
-              </button>
-              <button class="btn btn-close" data-action="close" data-tab-id="${tab.id}">
-                ✕ 关闭
-              </button>
-            </div>
-          </div>
-        `;
-      });
-    });
-    
-    tabsList.innerHTML = html;
-    
-    // 添加事件监听
-    document.querySelectorAll('[data-action="focus"]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const tabId = parseInt(btn.dataset.tabId);
-        chrome.tabs.update(tabId, { active: true });
-        setTimeout(loadTabs, 300);
-      });
-    });
-    
-    document.querySelectorAll('[data-action="close"]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const tabId = parseInt(btn.dataset.tabId);
-        chrome.tabs.remove(tabId);
-        setTimeout(loadTabs, 300);
-      });
-    });
-    
-    // 点击标签项切换到该标签页
-    document.querySelectorAll('.tab-item').forEach(item => {
-      item.addEventListener('click', (e) => {
-        if (e.target.closest('[data-action]')) return; // 忽略按钮点击
-        const tabId = parseInt(item.dataset.tabId);
-        chrome.tabs.update(tabId, { active: true });
-        setTimeout(loadTabs, 300);
-      });
-    });
+    scheduleRefresh();
+  };
+  item.addEventListener('click', focusTab);
+  close.addEventListener('click', async event => {
+    event.stopPropagation();
+    try {
+      await chrome.tabs.remove(tab.id);
+      report();
+    } catch {
+      report('无法关闭这个标签页，请刷新后重试。');
+    }
+    scheduleRefresh();
   });
+  return item;
 }
 
-// 辅助函数：转义HTML特殊字符
-function escapeHtml(text) {
-  const div = document.createElement('div');
-  div.textContent = text;
-  return div.innerHTML;
-}
-
-// 辅助函数：从URL获取主机名
 function getHostname(url) {
   try {
-    const urlObj = new URL(url);
-    return urlObj.hostname || url;
+    return new URL(url).hostname || url;
   } catch {
     return url;
   }
 }
 
-// 监听标签页变化，自动刷新列表
-chrome.tabs.onCreated.addListener(() => {
-  setTimeout(loadTabs, 300);
+async function loadTabs() {
+  const queryId = ++latestQuery;
+  try {
+    const tabs = await chrome.tabs.query({});
+    if (queryId !== latestQuery) return;
+    tabs.sort((a, b) => a.windowId - b.windowId || a.index - b.index);
+    tabCount.textContent = tabs.length;
+    tabsList.replaceChildren(...tabs.map(renderTab));
+    closeOthersBtn.disabled = closingOthers ||
+      !tabs.some(tab => tab.id === managerTabId) ||
+      tabs.length <= 1;
+  } catch {
+    if (queryId === latestQuery) {
+      closeOthersBtn.disabled = true;
+      report('无法读取标签页，请刷新后重试。');
+    }
+  }
+}
+
+function scheduleRefresh() {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(loadTabs, 50);
+}
+
+refreshBtn.addEventListener('click', () => {
+  report();
+  scheduleRefresh();
 });
 
-chrome.tabs.onRemoved.addListener(() => {
-  setTimeout(loadTabs, 300);
+closeOthersBtn.addEventListener('click', async () => {
+  if (closingOthers || managerTabId === undefined ||
+      !confirm('确定要关闭除当前管理器外的所有标签页吗？')) return;
+
+  closingOthers = true;
+  closeOthersBtn.disabled = true;
+  try {
+    const tabs = await chrome.tabs.query({});
+    if (!tabs.some(tab => tab.id === managerTabId)) {
+      report('找不到当前管理器标签页，已取消批量关闭。');
+      return;
+    }
+    const others = tabs.filter(tab => tab.id !== managerTabId);
+    const results = await Promise.allSettled(others.map(tab => chrome.tabs.remove(tab.id)));
+    const failures = results.filter(result => result.status === 'rejected').length;
+    report(failures ? `${failures} 个标签页未能关闭，可能已被关闭或发生了移动。` : '');
+  } catch {
+    report('无法关闭其他标签页，请刷新后重试。');
+  } finally {
+    closingOthers = false;
+    scheduleRefresh();
+  }
 });
 
-chrome.tabs.onUpdated.addListener(() => {
-  setTimeout(loadTabs, 500);
-});
+async function initialize() {
+  try {
+    const managerTab = await chrome.tabs.getCurrent();
+    managerTabId = managerTab?.id;
+    managerWindowId = managerTab?.windowId;
+    if (managerTabId === undefined) report('无法识别当前管理器标签页。');
+  } catch {
+    report('无法识别当前管理器标签页。');
+  }
 
-chrome.tabs.onMoved.addListener(() => {
-  setTimeout(loadTabs, 300);
-});
+  for (const event of [
+    chrome.tabs.onCreated, chrome.tabs.onRemoved, chrome.tabs.onUpdated,
+    chrome.tabs.onMoved, chrome.tabs.onActivated, chrome.tabs.onAttached,
+    chrome.tabs.onDetached, chrome.tabs.onReplaced
+  ]) {
+    event.addListener(scheduleRefresh);
+  }
+  await loadTabs();
+}
 
-chrome.tabs.onActivated.addListener((activeInfo) => {
-  currentTabId = activeInfo.tabId;
-  loadTabs();
-});
+initialize();

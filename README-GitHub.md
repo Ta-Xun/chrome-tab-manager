@@ -28,7 +28,7 @@
 
 1. **下载扩展**
    ```bash
-   git clone https://github.com/[用户名]/chrome-tab-manager.git
+   git clone https://github.com/Ta-Xun/chrome-tab-manager.git
    cd chrome-tab-manager
    ```
 
@@ -99,9 +99,6 @@ chrome-tab-manager/
 ├── popup.js          # 弹出窗口逻辑
 ├── manager.html      # 管理器主界面
 ├── manager.js        # 管理器逻辑
-├── background.js     # 后台服务脚本
-├── content.js        # 内容脚本（可扩展）
-├── assets/           # 图标文件夹
 └── README.md         # 说明文档
 ```
 

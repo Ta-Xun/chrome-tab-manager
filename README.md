@@ -19,19 +19,13 @@ chrome-tab-manager/
 ├── popup.js               # 弹出窗口逻辑
 ├── manager.html           # 标签页管理器主页面
 ├── manager.js             # 标签页管理器逻辑
-├── background.js          # Service Worker (后台脚本)
-├── content.js             # 内容脚本
-├── assets/                # 资源文件夹
-│   ├── icon-16.png        # 16x16 像素图标
-│   ├── icon-48.png        # 48x48 像素图标
-│   └── icon-128.png       # 128x128 像素图标
 └── README.md              # 本文件
 ```
 
 ## 文件说明
 
 ### manifest.json
-- 插件的配置文件，定义了插件的基本信息、权限、图标等
+- 插件的配置文件，定义了插件的基本信息和权限
 - 使用Manifest V3标准
 - 声明权限：`tabs`（用于访问标签页信息）
 
@@ -51,17 +45,6 @@ chrome-tab-manager/
   - "关闭其他标签页"按钮：一次性关闭除当前外的所有标签页
 - 实时监听标签页变化，自动更新列表
 
-### background.js
-- Service Worker（Manifest V3中的后台脚本）
-- 处理消息通信
-- 监听插件安装和更新事件
-- 可以添加键盘快捷键支持
-
-### content.js
-- 内容脚本（可选）
-- 在网页加载时运行
-- 可以与网页进行交互
-
 ## 安装步骤
 
 1. **将项目文件保存到本地**
@@ -80,17 +63,6 @@ chrome-tab-manager/
 5. **完成安装**
    - 插件会出现在Chrome的扩展程序列表中
    - 点击插件图标可以打开标签页管理器
-
-## 添加图标
-
-项目需要三个图标文件放在assets文件夹中：
-- `icon-16.png` - 16x16像素
-- `icon-48.png` - 48x48像素  
-- `icon-128.png` - 128x128像素
-
-如果没有准备图标，可以：
-1. 删除manifest.json中的"icons"部分（可选）
-2. 或者使用在线工具生成简单的图标
 
 ## 权限说明
 
@@ -124,9 +96,7 @@ chrome-tab-manager/
 ## 开发和调试
 
 ### 查看控制台日志
-1. 在background.js中添加 `console.log()`
-2. 进入 `chrome://extensions/`
-3. 点击插件下的"service worker"链接查看日志
+打开管理器页面后，按 F12 查看控制台。
 
 ### 修改代码后
 - 刷新插件：在扩展程序页面点击刷新按钮
@@ -134,7 +104,6 @@ chrome-tab-manager/
 
 ### Manifest V3特性
 - 不支持远程hosted scripts
-- Service Worker可以进入休眠状态，但会在有事件时自动唤醒
 - 所有脚本都必须是本地的
 
 ## 常见问题
